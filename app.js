@@ -15,7 +15,7 @@ let voice = null, ac = null, sayId = 0;
 const synth = window.speechSynthesis;
 const pickVoice = () => { const v = synth ? synth.getVoices().filter(v => /^ja/i.test(v.lang)) : []; voice = v.find(v => /Google|Kyoko|Nanami|O-Ren/i.test(v.name)) || v[0] || null; };
 pickVoice(); synth?.addEventListener?.('voiceschanged', pickVoice);
-function say(text, rate = .95) {
+function speakDevice(text, rate = .95) {
   const id = ++sayId;
   if (!synth) return Promise.resolve();
   synth.cancel();
@@ -27,6 +27,42 @@ function say(text, rate = .95) {
     window._u = u;                    // 途中で消えて止まる不具合よけ
     setTimeout(() => id === sayId ? synth.speak(u) : ok(), 60);
   });
+}
+// 録音は voice-数字.bin にまとめてあり、VOICES[名前]=[ファイル番号,始まり,長さ]。使う所だけ読み込む。
+// 1つの <audio> を使い回すのは、iPhoneで最初のタップのあとも鳴らし続けるため
+const player = new Audio(); player.preload = 'auto';
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+addEventListener('click', () => { player.src = SILENT; player.play().catch(() => {}); }, {once: true, capture: true});
+const hush = () => { sayId++; synth?.cancel(); player.pause(); };
+const clips = {}, whole = {};
+function clip(name) {
+  return clips[name] ||= (async () => {
+    const [n, at, len] = VOICES[name], url = `voice-${n}.bin`;
+    let buf = whole[n] && await whole[n], from = at;
+    if (!buf) {
+      const res = await fetch(url, {headers: {Range: `bytes=${at}-${at + len - 1}`}});
+      if (!res.ok) throw Error(res.status);
+      if (res.status === 206) from = 0; else whole[n] = res.clone().arrayBuffer();
+      buf = await res.arrayBuffer();
+    }
+    return URL.createObjectURL(new Blob([buf.slice(from, from + len)], {type: 'audio/mpeg'}));
+  })().catch(e => { delete clips[name]; throw e; });
+}
+const preload = c => ['o', 'p', 'x', 'q'].forEach(k => clip(`${c}-${k}`).catch(() => {}));
+async function say(files, text) {
+  hush(); const id = sayId;
+  for (const f of [files].flat()) {
+    const src = await Promise.race([clip(f).catch(() => ''), new Promise(r => setTimeout(r, 5000, ''))]);
+    if (id !== sayId) return;
+    const ok = src && await new Promise(done => {
+      const end = v => { clearTimeout(t); player.onended = player.onerror = null; done(v); }, t = setTimeout(() => end(false), 12000);
+      player.onended = () => end(true); player.onerror = () => end(false);
+      player.src = src; player.play().catch(() => id === sayId && end(false));
+      const stop = setInterval(() => { if (id !== sayId) { clearInterval(stop); end(true); } else if (!player.onended) clearInterval(stop); }, 100);
+    });
+    if (id !== sayId) return;
+    if (!ok) return speakDevice(text);
+  }
 }
 function tone(list) {
   try {
@@ -84,7 +120,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 function stopRec() { if (rec) { const r = rec; rec = null; r.onresult = r.onend = r.onerror = null; try { r.abort(); } catch {} } }
 function listen(code, onText) {       // → {texts} か {err}
-  stopRec(); sayId++; synth?.cancel();
+  stopRec(); hush();
   return new Promise(ok => {
     const r = rec = new SR(); let texts = [], err = '', over = false, closing = 0;
     const quick = early(code), timer = setTimeout(() => { try { r.stop(); } catch {} finish(1200); }, 9000);
@@ -129,7 +165,7 @@ const scope = () => {
 };
 const weakFlags = () => COUNTRIES.filter(c => S.weak['f:' + c.code]);
 function home() {
-  stopRec(); sayId++; synth?.cancel(); Q = null;
+  stopRec(); hush(); Q = null;
   const n = scope().length, w = weakFlags().length;
   const press = (k, v, t, st = '') => `<button data-${k}="${v}" ${st} aria-pressed="${String(S[{r:'region',l:'level',i:'input'}[k]]) === String(v)}">${t}</button>`;
   app.innerHTML = `<h1>こっき おぼえよう</h1>${map({region: S.region === 'all' ? null : S.region})}
@@ -139,6 +175,7 @@ function home() {
   ${w ? `<button id="weak" style="grid-column:1/-1">にがてな こっき<small>${w}こ あるよ</small></button>` : ''}</div>
   <p class="lab">むずかしさ（いま ${n}かこく）</p><div class="row">${press('l', 1, 'やさしい')}${press('l', 2, 'ふつう')}${press('l', 3, 'ぜんぶの くに')}</div>
   <p class="lab">こたえかた</p><div class="row">${press('i', 'voice', 'こえで こたえる')}${press('i', 'pick', '4つから えらぶ')}</div>
+  <p style="font-size:13px;opacity:.85">こえ：VOICEVOX:ずんだもん</p>
   ${SR ? '' : '<p class="tip">このブラウザは声の聞き取りができないため、4つから選ぶ形で出します。iPhoneはSafari、AndroidはChromeで開いてください。</p>'}`;
   const set = (k, key, f = x => x) => $$(`.row [data-${k}]`).forEach(b => b.onclick = () => { S[key] = f(b.dataset[k]); save(); home(); });
   set('r', 'region'); set('l', 'level', Number); set('i', 'input');
@@ -170,7 +207,7 @@ const frame = body => {
 };
 function ask() {
   const it = Q.list[0]; if (!it) return finishQuiz();
-  Q.lock = false;
+  Q.lock = false; Q.list.slice(0, 2).forEach(x => preload(x.c.code));
   if (Q.kind === 'r') return askRegion(it);
   const {c} = it, title = it.again ? 'もういちど！ どこの くに？' : 'どこの くにの こっき？';
   const hello = Q.hello; Q.hello = false;
@@ -180,14 +217,14 @@ function ask() {
     const more = shuffle(COUNTRIES.filter(x => x.region !== c.region && x.level <= S.level));
     frame(`<div class="stage"><h2>${title}</h2>${flag(c.code)}<div class="pick">${shuffle([c, ...[...near, ...more].slice(0, 3)]).map(x => `<button data-c="${x.code}">${both(x)}</button>`).join('')}</div>${S.input === 'voice' ? '<p class="tip">ここでは声の聞き取りが使えないため、選ぶ形で出しています。iPhoneはSafari、AndroidはChromeで開き、マイクを「許可」してください。</p>' : ''}</div>`);
     $$('[data-c]').forEach(b => b.onclick = () => result(b.dataset.c === c.code, b.dataset.c));
-    say(title); return;
+    say(it.again ? 's-again' : 's-which', title); return;
   }
   frame(`<div class="stage"><h2>${title}</h2>${flag(c.code)}
   <button class="mic" id="mic" aria-label="こえで こたえる"><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V5a4 4 0 0 0-8 0v6a4 4 0 0 0 4 4zm7-4a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.900V21H8v2h8v-2h-3v-3.100A7 7 0 0 0 19 11z"/></svg></button>
   <p class="say" id="say" aria-live="polite">あかい ボタンを おして いってね</p><button class="sub" id="skip">わからない</button></div>`);
   $('#skip').onclick = () => result(false, null);
   $('#mic').onclick = () => hear(it);
-  if (hello || it.again) say(hello ? 'どこの くにの こっきかな？ あかい ボタンを おして、いってね' : 'もういちど。どこの くにかな？');
+  if (hello || it.again) say(hello ? 's-hello' : 's-again', hello ? 'どこの くにの こっきかな？ あかい ボタンを おして、いってね' : 'もういちど。どこの くにかな？');
 }
 async function hear(it) {
   const mic = $('#mic'), line = $('#say'), q = Q;
@@ -203,7 +240,7 @@ async function hear(it) {
   if (j) return result(false, j, texts[0]);
   const msg = 'もういちど いってみて';
   line.textContent = texts.length ? `「${texts[0]}」？ ${msg}` : msg;
-  say(texts.length ? 'うーん、もういちど いってみて' : 'きこえなかったよ。もういちど いってみて');
+  say(texts.length ? 's-pardon' : 's-silent', texts.length ? 'うーん、もういちど いってみて' : 'きこえなかったよ。もういちど いってみて');
 }
 function mark(it, ok) {
   const k = Q.kind + ':' + it.c.code;
@@ -234,14 +271,14 @@ function result(ok, other, spoke) {
   ${flag(c.code)}${map({code: c.code, region: c.region})}
   ${ok ? '' : '<p>あとで もういちど でるよ</p>'}<button class="next" id="next">つぎへ</button>
   ${!ok && spoke ? '<button class="sub" id="fix">ききまちがい（ほんとうは あっていた）</button>' : ''}</div>`);
-  const q = Q, go = () => { if (Q === q && $('#next')) { sayId++; synth?.cancel(); ask(); } };
+  const q = Q, go = () => { if (Q === q && $('#next')) { hush(); ask(); } };
   $('#next').onclick = go;
   if ($('#fix')) $('#fix').onclick = () => { undoMiss(it); ding(); go(); };
   ok ? ding() : boo();
   const card = $('#next');
   setTimeout(async () => {
     if (!card.isConnected) return;
-    await say(ok ? `せいかい！ ${c.yomi}！` : `ざんねん。せいかいは、${c.yomi}。${rg}の くにだよ`);
+    await say(`${c.code}-${ok ? (Math.random() < .3 ? 'p' : 'o') : 'x'}`, ok ? `せいかい！ ${c.yomi}！` : `ざんねん。せいかいは、${c.yomi}。${rg}の くにだよ`);
     if (ok) setTimeout(() => card.isConnected && go(), 900);
   }, 450);
 }
@@ -251,12 +288,12 @@ function askRegion(it) {
     frame(`<div class="stage"><h2>${pre}${c.yomi}は どこの ちいき？</h2>${flag(c.code).replace('class="flag"', 'class="flag" style="width:min(56%,28vh)"')}${map({})}
     <div class="pick">${RK.map(k => `<button data-r="${k}" style="--c:var(--${k})">${R[k]}</button>`).join('')}</div></div>`);
     $$('.pick [data-r], .map [data-r]').forEach(b => b.onclick = () => b.dataset.r === c.region ? result(true) : regionMiss(b.dataset.r));
-    say(`${pre}${c.yomi}は、どこの ちいきかな？`);
+    say([...(it.again ? ['s-retry'] : []), `${c.code}-q`], `${pre}${c.yomi}は、どこの ちいきかな？`);
   } else {
     const others = shuffle(COUNTRIES.filter(x => x.region !== c.region && x.level <= S.level)).slice(0, 3);
     frame(`<div class="stage"><h2>${pre}${R[c.region]}の くには どれ？</h2><div class="pick">${shuffle([c, ...others]).map(x => `<button data-c="${x.code}">${flag(x.code)}${both(x)}</button>`).join('')}</div>${map({region: c.region})}</div>`);
     $$('[data-c]').forEach(b => b.onclick = () => result(b.dataset.c === c.code, b.dataset.c));
-    say(`${pre}${R[c.region]}の くには どれかな？`);
+    say([...(it.again ? ['s-retry'] : []), `r-${c.region}-q`], `${pre}${R[c.region]}の くには どれかな？`);
   }
 }
 const regionMiss = () => result(false, null);
@@ -265,10 +302,10 @@ function finishQuiz() {
   app.innerHTML = `<div class="stage"><h1>${all ? 'ぜんぶ せいかい！' : 'よく がんばったね！'}</h1>
   <h2>${total}もんの うち ${first}もん、いっかいで せいかい</h2>${miss.length ? `<p>まちがえた くに（また でるよ）</p><div class="grid" style="width:100%">${miss.map(c => `<button data-s="${c.code}">${flag(c.code)}${both(c)}</button>`).join('')}</div>` : map({})}
   <button class="next" id="more">もういっかい</button><button id="end" style="width:100%">さいしょに もどる</button></div>`;
-  $$('[data-s]').forEach(b => b.onclick = () => say(`${BY[b.dataset.s].yomi}。${R[BY[b.dataset.s].region]}`));
+  $$('[data-s]').forEach(b => b.onclick = () => say([`${b.dataset.s}-n`, `r-${BY[b.dataset.s].region}`], `${BY[b.dataset.s].yomi}。${R[BY[b.dataset.s].region]}`));
   $('#more').onclick = () => start(kind, choose(kind)); $('#end').onclick = home;
   tone([[523, 0, .2], [659, .15, .2], [784, .3, .2], [1047, .45, .6]]);
-  setTimeout(() => $('#more') && say(all ? 'すごい！ ぜんぶ せいかい！' : 'よく がんばったね！'), 1000); scrollTo(0, 0);
+  setTimeout(() => $('#more') && say(all ? 's-perfect' : 's-good', all ? 'すごい！ ぜんぶ せいかい！' : 'よく がんばったね！'), 1000); scrollTo(0, 0);
 }
 
 /* ---- ずかん ---- */
@@ -281,8 +318,8 @@ function book() {
     <div class="look"><div id="m">${map({region: r})}</div><p id="n">こっきを おすと なまえを いうよ。おぼえた ${got}/${list.length}</p></div>
     <div class="grid">${list.map(c => `<button data-s="${c.code}" class="${S.got[c.code] ? 'got' : ''}">${flag(c.code).replace('<img', '<img loading="lazy"')}<span>${both(c)}</span></button>`).join('')}</div>`;
     $('#quit').onclick = home;
-    $$('.row [data-r]').forEach(b => b.onclick = () => { r = b.dataset.r; draw(); say(R[r]); });
-    $$('[data-s]').forEach(b => b.onclick = () => { const c = BY[b.dataset.s]; $('#m').innerHTML = map({region: r, code: c.code}); $('#n').innerHTML = `<b>${c.yomi}</b>（${R[r]}）`; say(c.yomi); });
+    $$('.row [data-r]').forEach(b => b.onclick = () => { r = b.dataset.r; draw(); say(`r-${r}`, R[r]); });
+    $$('[data-s]').forEach(b => b.onclick = () => { const c = BY[b.dataset.s]; $('#m').innerHTML = map({region: r, code: c.code}); $('#n').innerHTML = `<b>${c.yomi}</b>（${R[r]}）`; say(`${c.code}-n`, c.yomi); });
   };
   draw(); scrollTo(0, 0);
 }
