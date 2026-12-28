@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>こっき おぼえよう</title>
+<meta name="claude:search" content="子供が国旗と国の名前、地域をおぼえるスマホ向けクイズ。国旗を見て国の名前を声で答えると、正解かどうかを声で知らせ、まちがえた国はあとでもう一度出る。アジアやヨーロッパなどの地域クイズ、世界地図つきの国旗ずかんもある。青い海の世界地図が目印。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b4a94">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light;--sea:#0b4a94;--deep:#083670;--ink:#12243d;--red:#e02d3c;--sun:#ffcf33;
+--asia:#ffc83d;--europe:#c3adff;--africa:#ff9d5c;--north:#ff8fab;--south:#74d98a;--oceania:#8fe3e8}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:#fff;font:500 17px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,b{font-weight:800}h1{font-size:34px;line-height:1.1;margin:0}h2{font-size:22px;line-height:1.3;margin:0;text-wrap:balance}p{margin:0}
+main{max-width:680px;min-height:100%;margin:auto;padding:16px 16px 28px;display:flex;flex-direction:column;gap:14px}
+button{font:inherit;font-weight:800;color:var(--ink);background:#fff;border:0;border-radius:16px;min-height:48px;padding:10px 14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}button:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+.map{display:block;width:100%;background:var(--deep);border-radius:18px}
+.map path{stroke:var(--deep);stroke-width:.5;vector-effect:non-scaling-stroke}
+.map .off{opacity:.25}
+.go{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.go button{min-height:76px;font-size:18px;line-height:1.25;padding-inline:6px;word-break:keep-all}.go small{display:block;font-weight:500;font-size:14px}
+.go .main{grid-column:1/-1;background:var(--red);color:#fff;font-size:25px;min-height:92px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button{flex:1 1 auto;font-size:16px;padding:8px 12px;background:#2a66ae;color:#fff}
+.row button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+.row button[data-r]:not([data-r=all])::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;background:var(--c);border:1px solid #0004}
+.lab{font-size:15px;margin-bottom:-8px}
+.top{display:flex;align-items:center;gap:12px}.top button{padding:8px 14px}
+.bar{flex:1;height:16px;border-radius:9px;background:var(--deep);overflow:hidden}.bar i{display:block;height:100%;background:var(--sun);transition:width .3s}
+.stage{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;flex:1}
+.flag{display:block;aspect-ratio:4/3;background:#fff;border-radius:8px;box-shadow:0 0 0 1px #0003,0 6px 0 #0004}
+.stage>.flag{width:min(100%,46vh,440px)}.stage.done>.flag{width:min(52%,24vh,260px)}
+.mic{width:124px;height:124px;border-radius:50%;background:var(--red);display:grid;place-items:center;box-shadow:0 6px 0 #0004}
+.mic svg{width:58px;fill:#fff}.mic.on{animation:p 1s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #fffb}100%{box-shadow:0 0 0 30px #fff0}}
+.say{min-height:27px;font-size:18px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}.pick button{min-height:62px;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.pick .flag{width:100%;margin-bottom:6px}
+.pick button[data-r]{background:var(--c)}
+.pick .ok{outline:6px solid var(--sun)}.pick .ng{opacity:.45}
+.sub{background:none;color:#fff;text-decoration:underline;font-weight:500;font-size:16px}
+.ans{width:100%;background:#fff;color:var(--ink);border-radius:18px;padding:14px;display:grid;gap:8px;justify-items:center}
+.ans .hd{font-size:30px;font-weight:800;line-height:1.2}.good .hd{color:#c81f2f}.ans .nm{font-size:clamp(24px,7vw,34px);font-weight:800;line-height:1.2}
+.ans .rg{background:var(--c);border-radius:99px;padding:2px 14px;font-weight:800}
+.next{background:var(--sun);font-size:22px;width:100%;min-height:64px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+.grid button{padding:8px;font-size:14px;line-height:1.25;position:relative;display:flex;flex-direction:column;gap:6px;align-items:center;overflow-wrap:anywhere}
+.grid .flag{width:100%;box-shadow:0 0 0 1px #0003}
+.grid .got::after{content:"★";position:absolute;right:2px;top:-8px;font-size:24px;color:var(--sun);-webkit-text-stroke:1px var(--ink)}
+.look{position:sticky;top:0;background:var(--sea);padding-block:6px;z-index:1}
+.look .map{max-height:32vh}
+.pin{fill:var(--red);stroke:#fff}
+.tip{background:#2a66ae;border-radius:14px;padding:10px 14px;font-size:15px;text-align:left}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main id="app"><h1>こっき おぼえよう</h1><p>じゅんび しているよ…</p></main>
+<script src="countries.js"></script><script src="map.js"></script><script src="flags.js"></script><script src="app.js"></script>
+</body></html>
