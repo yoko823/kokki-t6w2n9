@@ -168,10 +168,12 @@ function home() {
   stopRec(); hush(); Q = null;
   const n = scope().length, w = weakFlags().length;
   const press = (k, v, t, st = '') => `<button data-${k}="${v}" ${st} aria-pressed="${String(S[{r:'region',l:'level',i:'input'}[k]]) === String(v)}">${t}</button>`;
-  app.innerHTML = `<h1>こっき おぼえよう</h1>${map({region: S.region === 'all' ? null : S.region})}
+  app.innerHTML = `<h1>こっき おぼえよう</h1>
+  <button id="book"><span class="fl">${['jp', 'fr', 'br', 'ke'].map(flag).join('')}</span><span>こっき ずかん<small>みて きいて おぼえる</small></span></button>
+  ${map({region: S.region === 'all' ? null : S.region})}
   <div class="row">${press('r', 'all', 'ぜんぶ')}${RK.map(k => press('r', k, R[k], `style="--c:var(--${k})"`)).join('')}</div>
   <div class="go"><button class="main" id="flagq">こっき クイズ</button>
-  <button id="regq">どこの ちいき？<small>アジア？ ヨーロッパ？</small></button><button id="book">こっき ずかん<small>みて きいて おぼえる</small></button>
+  <button id="regq" class="wide">どこの ちいき？<small>アジア？ ヨーロッパ？</small></button>
   ${w ? `<button id="weak" style="grid-column:1/-1">にがてな こっき<small>${w}こ あるよ</small></button>` : ''}</div>
   <p class="lab">むずかしさ（いま ${n}かこく）</p><div class="row">${press('l', 1, 'やさしい')}${press('l', 2, 'ふつう')}${press('l', 3, 'ぜんぶの くに')}</div>
   <p class="lab">こたえかた</p><div class="row">${press('i', 'voice', 'こえで こたえる')}${press('i', 'pick', '4つから えらぶ')}</div>

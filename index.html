@@ -21,6 +21,9 @@ button:active{transform:translateY(2px)}button:focus-visible{outline:4px solid v
 .go{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .go button{min-height:76px;font-size:18px;line-height:1.25;padding-inline:6px;word-break:keep-all}.go small{display:block;font-weight:500;font-size:14px}
 .go .main{grid-column:1/-1;background:var(--red);color:#fff;font-size:25px;min-height:92px}
+#book{display:flex;align-items:center;justify-content:center;gap:14px;min-height:84px;font-size:24px;line-height:1.25;word-break:keep-all}#book small{display:block;font-weight:500;font-size:14px}
+.fl{display:grid;grid-template-columns:44px 44px;gap:5px;flex:none}.fl .flag{width:44px;border-radius:4px;box-shadow:0 0 0 1px #0003}
+.go .wide{grid-column:1/-1}
 .row{display:flex;flex-wrap:wrap;gap:8px}.row button{flex:1 1 auto;font-size:16px;padding:8px 12px;background:#2a66ae;color:#fff}
 .row button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 .row button[data-r]:not([data-r=all])::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;background:var(--c);border:1px solid #0004}
@@ -53,5 +56,5 @@ button:active{transform:translateY(2px)}button:focus-visible{outline:4px solid v
 .tip{background:#2a66ae;border-radius:14px;padding:10px 14px;font-size:15px;text-align:left}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main id="app"><h1>こっき おぼえよう</h1><p>じゅんび しているよ…</p></main>
-<script src="countries.js"></script><script src="map.js"></script><script src="flags.js"></script><script src="voices.js"></script><script src="app.js"></script>
+<script src="countries.js"></script><script src="map.js"></script><script src="flags.js"></script><script src="voices.js?3"></script><script src="app.js?3"></script>
 </body></html>
